@@ -2,7 +2,9 @@
 
 An AI-first CRM workflow for pharma sales reps: a structured logging form plus a
 conversational assistant, backed by a **LangGraph supervisor agent** with six tools,
-running on **Groq** (`gemma2-9b-it`), **FastAPI**, **PostgreSQL**, and a **React + Redux** frontend.
+running on **Groq** (`llama-3.3-70b-versatile`), **FastAPI**, **PostgreSQL**, and a **React + Redux** frontend.
+
+The LangGraph supervisor agent classifies each user request and dynamically routes it to one of six specialized tools using conditional graph edges, enabling a true AI-first workflow instead of traditional rule-based routing.
 
 The core idea being demonstrated: instead of a rep manually filling in every CRM field,
 they can just describe what happened in plain language ("Met Dr. Sharma today, discussed
@@ -15,7 +17,7 @@ edit it, search it, suggest follow-ups, and summarize it — all through the sam
 ## Architecture
 
 ```
-React + Redux (Frontend)
+React + Redux Toolkit(Frontend)
         │
         ▼
 FastAPI Backend  ──────────────►  PostgreSQL
@@ -31,7 +33,7 @@ LangGraph Supervisor Agent
         ├── Generate Summary Tool
         │
         ▼
-Groq API (gemma2-9b-it)
+Groq API (llama-3.3-70b-versatile)
 ```
 
 ### LangGraph flow
@@ -131,7 +133,7 @@ Visit `http://localhost:5173`. Vite proxies `/api` requests to `http://localhost
 | Variable | Description | Example |
 |---|---|---|
 | `GROQ_API_KEY` | Your Groq API key | `gsk_...` |
-| `GROQ_MODEL` | Groq model to use | `gemma2-9b-it` |
+| `GROQ_MODEL` | Groq model to use | `llama-3.3-70b-versatile` |
 | `DATABASE_URL` | Postgres connection string | `postgresql://crm_user:crm_password@localhost:5432/pharma_crm` |
 | `CORS_ORIGINS` | Comma-separated allowed origins | `http://localhost:5173` |
 

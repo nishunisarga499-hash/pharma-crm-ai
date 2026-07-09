@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect} from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { submitInteraction } from '../redux/slices/interactionSlice'
 
@@ -19,8 +19,42 @@ const emptyForm = {
 
 export default function InteractionForm() {
   const dispatch = useDispatch()
+  const extractedData = useSelector((s) => s.chat.extractedData)
   const status = useSelector((s) => s.interaction.status)
   const [form, setForm] = useState(emptyForm)
+  useEffect(() => {
+  if (!extractedData) return
+
+  setForm({
+    hcp_name: extractedData.hcp_name || '',
+    specialty: extractedData.specialty || '',
+    hospital: extractedData.hospital || '',
+    date: extractedData.date || '',
+    interaction_type: extractedData.interaction_type || 'In-person',
+
+    topics: Array.isArray(extractedData.topics)
+      ? extractedData.topics.join(', ')
+      : '',
+
+    products: Array.isArray(extractedData.products)
+      ? extractedData.products.join(', ')
+      : '',
+
+    sentiment: extractedData.sentiment || 'Neutral',
+
+    materials: Array.isArray(extractedData.materials)
+      ? extractedData.materials.join(', ')
+      : '',
+
+    followup_required:
+      extractedData.followup_required || false,
+
+    followup_date:
+      extractedData.followup_date || '',
+
+    notes: extractedData.notes || '',
+  })
+}, [extractedData])
 
   const update = (field) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value

@@ -92,16 +92,25 @@ def to_out_dict(interaction: Interaction) -> dict:
     return {
         "id": interaction.id,
         "hcp_id": interaction.hcp_id,
+
         "hcp_name": interaction.hcp.name if interaction.hcp else None,
+        "specialty": interaction.hcp.specialty if interaction.hcp else None,
+        "hospital": interaction.hcp.hospital if interaction.hcp else None,
+
         "date": interaction.date,
         "interaction_type": interaction.interaction_type,
+
         "topics": interaction.topics or [],
         "products": interaction.products or [],
         "materials": interaction.materials or [],
+
         "sentiment": interaction.sentiment,
+
         "summary": interaction.summary,
         "notes": interaction.notes,
+
         "followup_required": interaction.followup_required,
         "followup_date": interaction.followup_date,
+
         "created_at": interaction.created_at,
     }

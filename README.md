@@ -237,4 +237,4 @@ venv\Scripts\python.exe eval\evaluate.py --delay 1.5
 - **LLM reliability & rate limits:** Groq free-tier limits or transient outages return a friendly error message in chat rather than retrying with a fallback model.
 - **Python compatibility:** tested locally on Python `3.10.5`; Python 3.13 wheel compatibility (`psycopg2-binary>=2.9.10`) is configured but not yet tested locally.
 
-See [docs/DEPLOY_AND_DEMO.md](docs/DEPLOY_AND_DEMO.md) for deployment steps and a 2-minute demo script.
+

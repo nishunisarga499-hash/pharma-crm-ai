@@ -3,16 +3,17 @@ import * as api from '../../services/api'
 
 export const sendMessage = createAsyncThunk(
   'chat/sendMessage',
-  async ({ message, activeInteractionId }, { dispatch }) => {
+  async ({ message, activeInteractionId, draftData }, { dispatch }) => {
     dispatch(chatSlice.actions.addMessage({ role: 'user', content: message }))
-    const response = await api.sendChatMessage(message, activeInteractionId)
+    const response = await api.sendChatMessage(message, activeInteractionId, draftData)
     return response.data
   }
 )
 
 const initialState = {
-  messages: [],       // { role: 'user' | 'ai', content: string }
+  messages: [],       // { role: 'user' | 'ai', content: string, interactions?: array }
   extractedData: null,
+  draftData: null,    // incomplete or unsaved draft carried across turns
   lastAction: null,
   status: 'idle',
 }
@@ -24,22 +25,38 @@ const chatSlice = createSlice({
     addMessage(state, action) {
       state.messages.push(action.payload)
     },
+    clearDraft(state) {
+      state.draftData = null
+      state.extractedData = null
+    },
   },
   extraReducers: (builder) => {
     builder
       .addCase(sendMessage.pending, (state) => { state.status = 'loading' })
       .addCase(sendMessage.fulfilled, (state, action) => {
         state.status = 'succeeded'
-        state.messages.push({ role: 'ai', content: action.payload.reply })
-        state.extractedData = action.payload.extracted_data || null
-        state.lastAction = action.payload.action
+        const payload = action.payload
+        const interactions =
+          payload.action === 'search_interaction' && Array.isArray(payload.result?.interactions)
+            ? payload.result.interactions
+            : null
+        state.messages.push({ role: 'ai', content: payload.reply, interactions })
+        state.lastAction = payload.action
+        if (payload.extracted_data) {
+          state.extractedData = payload.extracted_data
+          if (payload.action === 'log_interaction' && !payload.extracted_data.id) {
+            state.draftData = payload.extracted_data
+          } else if (payload.extracted_data.id) {
+            state.draftData = null
+          }
+        }
       })
-      .addCase(sendMessage.rejected, (state, action) => {
+      .addCase(sendMessage.rejected, (state) => {
         state.status = 'failed'
         state.messages.push({ role: 'ai', content: 'Something went wrong. Please try again.' })
       })
   },
 })
 
-export const { addMessage } = chatSlice.actions
+export const { addMessage, clearDraft } = chatSlice.actions
 export default chatSlice.reducer

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.langgraph.llm import get_llm
 from app.langgraph.state import CRMState
 from app.services.interaction_service import (
-    get_interaction, get_latest_interaction, update_interaction, to_out_dict,
+    get_interaction, update_interaction, to_out_dict,
 )
 
 PROMPT = """Write a concise, professional executive summary (2-4 sentences) of this
@@ -26,13 +26,21 @@ Notes: {notes}
 
 def run(state: CRMState, db: Session) -> CRMState:
     interaction_id = state.get("active_interaction_id")
-    interaction = get_interaction(db, interaction_id) if interaction_id else None
-    if not interaction:
-        interaction = get_latest_interaction(db)
+    if not interaction_id:
+        state["result"] = {"error": "no_active_interaction"}
+        state["reply"] = (
+            "Which interaction would you like me to summarize? "
+            "Please select one from search results or open a saved record first."
+        )
+        return state
 
+    interaction = get_interaction(db, interaction_id, owner_id=state.get("owner_id"))
     if not interaction:
-        state["result"] = {"error": "No interaction available."}
-        state["reply"] = "There's no logged interaction yet to summarize."
+        state["result"] = {"error": "interaction_not_found"}
+        state["reply"] = (
+            f"I couldn't find interaction #{interaction_id}. "
+            "Which interaction would you like me to summarize?"
+        )
         return state
 
     data = to_out_dict(interaction)
@@ -50,7 +58,7 @@ def run(state: CRMState, db: Session) -> CRMState:
     response = llm.invoke(prompt)
     summary_text = response.content.strip()
 
-    updated = update_interaction(db, interaction.id, {"summary": summary_text})
+    updated = update_interaction(db, interaction.id, {"summary": summary_text}, owner_id=state.get("owner_id"))
     out = to_out_dict(updated)
 
     state["result"] = {"interaction_id": interaction.id, "summary": summary_text}

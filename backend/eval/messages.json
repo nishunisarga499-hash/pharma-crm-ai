@@ -1,0 +1,418 @@
+[
+  {
+    "id": 1,
+    "message": "Met Dr. Sharma today, cardiologist at City General, discussed CardioPlus clinical trial data, shared a brochure, he was very positive and wants a follow-up next Tuesday.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Sharma",
+      "specialty": "Cardiology",
+      "hospital": "City General",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["CardioPlus"],
+      "materials": ["Brochure"],
+      "sentiment": "Positive",
+      "followup_required": true,
+      "followup_date": "$NEXT_TUESDAY"
+    }
+  },
+  {
+    "id": 2,
+    "message": "Had a quick phone call with Dr. Priya Nair yesterday about GlucoEase dosing guidelines. She seemed neutral and asked for no follow-up.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Priya Nair",
+      "date": "$YESTERDAY",
+      "interaction_type": "Phone call",
+      "products": ["GlucoEase"],
+      "sentiment": "Neutral",
+      "followup_required": false
+    }
+  },
+  {
+    "id": 3,
+    "message": "Video call with Dr. Rajesh Mehta (Neurology, Apollo Hospital) today. Talked about NeuroMax side effects and patient adherence. He had concerns so sentiment was negative. Will check back tomorrow.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Rajesh Mehta",
+      "specialty": "Neurology",
+      "hospital": "Apollo Hospital",
+      "date": "$TODAY",
+      "interaction_type": "Video call",
+      "products": ["NeuroMax"],
+      "sentiment": "Negative",
+      "followup_required": true,
+      "followup_date": "$TOMORROW"
+    }
+  },
+  {
+    "id": 4,
+    "message": "Stopped by Fortis Clinic today to see Dr. Ananya Rao. We reviewed OncoCare efficacy study and left sample kits and a dosing chart. Very enthusiastic response.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Ananya Rao",
+      "hospital": "Fortis Clinic",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["OncoCare"],
+      "sentiment": "Positive",
+      "followup_required": false
+    }
+  },
+  {
+    "id": 5,
+    "message": "Spoke to Dr. Vikram Verma over Zoom on 2026-12-18 regarding RespiraClear and AsthmaShield combination therapy. Neutral mood, asked me to send the PDF monograph.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Vikram Verma",
+      "date": "2026-12-18",
+      "interaction_type": "Video call",
+      "products": ["RespiraClear", "AsthmaShield"],
+      "sentiment": "Neutral",
+      "followup_required": true
+    }
+  },
+  {
+    "id": 6,
+    "message": "Caught up with Dr. Kavita Joshi at Manipal Hospital today. She's a pediatrician. Discussed PediaVit drops formulation; she liked the taste profile and wants to follow up on 2026-12-30.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Kavita Joshi",
+      "specialty": "Pediatrics",
+      "hospital": "Manipal Hospital",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["PediaVit"],
+      "sentiment": "Positive",
+      "followup_required": true,
+      "followup_date": "2026-12-30"
+    }
+  },
+  {
+    "id": 7,
+    "message": "Brief call with Dr. Suresh Kulkarni yesterday about LipidDown pricing objections. He wasn't happy with the reimbursement coverage.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Suresh Kulkarni",
+      "date": "$YESTERDAY",
+      "interaction_type": "Phone call",
+      "products": ["LipidDown"],
+      "sentiment": "Negative",
+      "followup_required": false
+    }
+  },
+  {
+    "id": 8,
+    "message": "Met Dr. Neha Kapoor at the cardiology conference on 2026-12-15. Discussed CardioPlus vs competitor outcomes. Left a clinical reprint. Positive chat.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Neha Kapoor",
+      "date": "2026-12-15",
+      "products": ["CardioPlus"],
+      "sentiment": "Positive",
+      "followup_required": false
+    }
+  },
+  {
+    "id": 9,
+    "message": "Visited Dr. Arun Desai, dermatologist at SkinCare Center, today. Showed him DermaCalm cream brochure. Neutral reaction, no follow-up needed.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Arun Desai",
+      "specialty": "Dermatology",
+      "hospital": "SkinCare Center",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["DermaCalm"],
+      "materials": ["Brochure"],
+      "sentiment": "Neutral",
+      "followup_required": false
+    }
+  },
+  {
+    "id": 10,
+    "message": "Met Dr. Amit Patel today at Max Hospital. Discussed GastroShield launch updates. He wants to review starter packs next Friday.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Amit Patel",
+      "hospital": "Max Hospital",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["GastroShield"],
+      "followup_required": true
+    }
+  },
+  {
+    "id": 11,
+    "message": "Called Dr. Meera Iyer on 2026-12-19 to follow up on OsteoFix trial results. She was pleased with the bone density data.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Meera Iyer",
+      "date": "2026-12-19",
+      "interaction_type": "Phone call",
+      "products": ["OsteoFix"],
+      "sentiment": "Positive"
+    }
+  },
+  {
+    "id": 12,
+    "message": "Saw Dr. Sanjay Gupta today at Sunrise Clinic, endocrinologist. Discussed GlucoEase and DiabeTrack together. Shared patient leaflets.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Sanjay Gupta",
+      "specialty": "Endocrinology",
+      "hospital": "Sunrise Clinic",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["GlucoEase", "DiabeTrack"]
+    }
+  },
+  {
+    "id": 13,
+    "message": "Had a 5-min drop-in with Dr. Ritu Malhotra yesterday. Talked about PainReliefXR. She said she prefers the current brand for now.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Ritu Malhotra",
+      "date": "$YESTERDAY",
+      "interaction_type": "In-person",
+      "products": ["PainReliefXR"],
+      "sentiment": "Negative"
+    }
+  },
+  {
+    "id": 14,
+    "message": "Met Dr. Deepak Menon today about CardioPlus dosing for elderly patients.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Deepak Menon",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["CardioPlus"]
+    }
+  },
+  {
+    "id": 15,
+    "message": "Quick Teams call with Dr. Shalini Verma on 2026-12-21 about ImmunoBoost booster schedule. Positive feedback, asked for a call next week.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Shalini Verma",
+      "date": "2026-12-21",
+      "interaction_type": "Video call",
+      "products": ["ImmunoBoost"],
+      "sentiment": "Positive",
+      "followup_required": true
+    }
+  },
+  {
+    "id": 16,
+    "message": "I met Dr. Sharma today to discuss new safety updates.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Sharma",
+      "date": "$TODAY",
+      "products": []
+    }
+  },
+  {
+    "id": 17,
+    "message": "Discussed VascularPro with Dr. Harish Bhatia at Metro Heart Institute today. Left efficacy deck. He is cautiously optimistic.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Harish Bhatia",
+      "hospital": "Metro Heart Institute",
+      "date": "$TODAY",
+      "products": ["VascularPro"],
+      "sentiment": "Positive"
+    }
+  },
+  {
+    "id": 18,
+    "message": "Logged a phone check-in with Dr. Pooja Saxena yesterday about AllergyFree nasal spray. She didn't have time to chat much, neutral overall.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Pooja Saxena",
+      "date": "$YESTERDAY",
+      "interaction_type": "Phone call",
+      "products": ["AllergyFree"],
+      "sentiment": "Neutral"
+    }
+  },
+  {
+    "id": 19,
+    "message": "Met Dr. Vivek Kulkarni, orthopedic surgeon at Care Hospital, on 2026-12-17. Reviewed JointFlex injection brochure. Needs another visit on 2026-12-28.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Vivek Kulkarni",
+      "specialty": "Orthopedics",
+      "hospital": "Care Hospital",
+      "date": "2026-12-17",
+      "interaction_type": "In-person",
+      "products": ["JointFlex"],
+      "materials": ["Brochure"],
+      "followup_required": true,
+      "followup_date": "2026-12-28"
+    }
+  },
+  {
+    "id": 20,
+    "message": "In-person visit with Dr. Nandini Bose today about HepatoGuard clinical results. Very positive, handed over two sample packs.",
+    "expected_action": "log_interaction",
+    "expected_fields": {
+      "hcp_name": "Dr. Nandini Bose",
+      "date": "$TODAY",
+      "interaction_type": "In-person",
+      "products": ["HepatoGuard"],
+      "sentiment": "Positive"
+    }
+  },
+  {
+    "id": 21,
+    "message": "Change sentiment to positive.",
+    "expected_action": "edit_interaction"
+  },
+  {
+    "id": 22,
+    "message": "Update the hospital to Apollo Hospital.",
+    "expected_action": "edit_interaction"
+  },
+  {
+    "id": 23,
+    "message": "Correction: we actually met yesterday, not today.",
+    "expected_action": "edit_interaction"
+  },
+  {
+    "id": 24,
+    "message": "Add brochure to materials shared on this interaction.",
+    "expected_action": "edit_interaction"
+  },
+  {
+    "id": 25,
+    "message": "Clear the follow-up date and set follow-up required to false.",
+    "expected_action": "edit_interaction"
+  },
+  {
+    "id": 26,
+    "message": "Fix the doctor's name to Dr. R. Mehta.",
+    "expected_action": "edit_interaction"
+  },
+  {
+    "id": 27,
+    "message": "Set the interaction type to Video call.",
+    "expected_action": "edit_interaction"
+  },
+  {
+    "id": 28,
+    "message": "Show all meetings with Dr. Sharma.",
+    "expected_action": "search_interaction"
+  },
+  {
+    "id": 29,
+    "message": "Find every interaction where we discussed CardioPlus.",
+    "expected_action": "search_interaction"
+  },
+  {
+    "id": 30,
+    "message": "List my past visits with dr sharma for GlucoEase.",
+    "expected_action": "search_interaction"
+  },
+  {
+    "id": 31,
+    "message": "Search logs for NeuroMax.",
+    "expected_action": "search_interaction"
+  },
+  {
+    "id": 32,
+    "message": "Have I met Dr. Priya Nair recently?",
+    "expected_action": "search_interaction"
+  },
+  {
+    "id": 33,
+    "message": "Show me all logged interactions.",
+    "expected_action": "search_interaction"
+  },
+  {
+    "id": 34,
+    "message": "Look up OncoCare discussions.",
+    "expected_action": "search_interaction"
+  },
+  {
+    "id": 35,
+    "message": "What should I do next for this doctor?",
+    "expected_action": "suggest_followup"
+  },
+  {
+    "id": 36,
+    "message": "Suggest follow-up actions based on this meeting.",
+    "expected_action": "suggest_followup"
+  },
+  {
+    "id": 37,
+    "message": "Give me 3 concrete next steps for Dr. Sharma.",
+    "expected_action": "suggest_followup"
+  },
+  {
+    "id": 38,
+    "message": "How should I prepare for the follow-up visit?",
+    "expected_action": "suggest_followup"
+  },
+  {
+    "id": 39,
+    "message": "Recommend next actions for this interaction.",
+    "expected_action": "suggest_followup"
+  },
+  {
+    "id": 40,
+    "message": "Is this interaction compliant?",
+    "expected_action": "compliance_check"
+  },
+  {
+    "id": 41,
+    "message": "Check if any required fields are missing.",
+    "expected_action": "compliance_check"
+  },
+  {
+    "id": 42,
+    "message": "Run a compliance check on this record.",
+    "expected_action": "compliance_check"
+  },
+  {
+    "id": 43,
+    "message": "Are all mandatory fields filled in?",
+    "expected_action": "compliance_check"
+  },
+  {
+    "id": 44,
+    "message": "Write an executive summary for this meeting.",
+    "expected_action": "generate_summary"
+  },
+  {
+    "id": 45,
+    "message": "Summarize this interaction for my manager.",
+    "expected_action": "generate_summary"
+  },
+  {
+    "id": 46,
+    "message": "Generate a CRM-ready summary paragraph.",
+    "expected_action": "generate_summary"
+  },
+  {
+    "id": 47,
+    "message": "Give me a quick recap of this call.",
+    "expected_action": "generate_summary"
+  },
+  {
+    "id": 48,
+    "message": "Hi, what can you help me with?",
+    "expected_action": "general_chat"
+  },
+  {
+    "id": 49,
+    "message": "Thanks, that was helpful!",
+    "expected_action": "general_chat"
+  },
+  {
+    "id": 50,
+    "message": "What's the difference between a brochure and a clinical reprint?",
+    "expected_action": "general_chat"
+  }
+]

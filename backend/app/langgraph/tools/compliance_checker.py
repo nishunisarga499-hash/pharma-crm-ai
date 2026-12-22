@@ -34,12 +34,12 @@ def run(state: CRMState, db: Session) -> CRMState:
     interaction_id = state.get("active_interaction_id")
 
     if interaction_id:
-        interaction = get_interaction(db, interaction_id)
+        interaction = get_interaction(db, interaction_id, owner_id=state.get("owner_id"))
         if interaction:
             data = to_out_dict(interaction)
 
     if data is None:
-        data = state.get("interaction_data")
+        data = state.get("interaction_data") or state.get("draft_data")
 
     if not data:
         state["result"] = {"error": "No interaction to check."}

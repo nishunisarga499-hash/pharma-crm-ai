@@ -1,55 +1,99 @@
 # Pharma CRM — AI-first Interaction Logging
 
 An AI-first CRM workflow for pharma sales reps: a structured logging form plus a
-conversational assistant, backed by a **LangGraph supervisor agent** with six tools,
-running on **Groq** (`llama-3.3-70b-versatile`), **FastAPI**, **PostgreSQL**, and a **React + Redux** frontend.
+conversational assistant, backed by a **LangGraph LLM router** with six specialized
+tools, running on **Groq** (`openai/gpt-oss-120b`), **FastAPI**, **PostgreSQL**,
+and a **React + Redux** frontend.
 
-The LangGraph supervisor agent classifies each user request and dynamically routes it to one of six specialized tools using conditional graph edges, enabling a true AI-first workflow instead of traditional rule-based routing.
+The LangGraph router classifies each rep message with an LLM call and dispatches it
+via conditional graph edges to one of six tool nodes (or `general_chat`).
 
-The core idea being demonstrated: instead of a rep manually filling in every CRM field,
-they can just describe what happened in plain language ("Met Dr. Sharma today, discussed
-CardioPlus, he liked the trial data, shared a brochure, wants to meet again Tuesday") and
-an agent extracts the structured record, checks it for completeness, saves it, and can
-edit it, search it, suggest follow-ups, and summarize it — all through the same chat panel.
+Core workflow: instead of manually filling in every CRM field, a rep can describe
+what happened in plain language (*"Met Dr. Sharma today, discussed CardioPlus, he
+liked the trial data, shared a brochure, wants to meet again Tuesday"*). The
+assistant extracts the structured fields into a **draft in the form** (it never
+saves new interactions behind the rep's back), runs **required-field validation**,
+and lets the rep review and click **Save Interaction**. Follow-up messages fill in
+any missing draft fields, and saved records can be searched, edited, summarized, or
+given follow-up suggestions from the same chat panel.
 
 ---
 
 ## Architecture
 
 ```
-React + Redux Toolkit(Frontend)
+React + Redux Toolkit (Frontend)
         │
         ▼
-FastAPI Backend  ──────────────►  PostgreSQL
+FastAPI Backend (+ Bearer Token Auth) ───► PostgreSQL
         │
         ▼
-LangGraph Supervisor Agent
+LangGraph LLM Router
         │
-        ├── Log Interaction Tool
-        ├── Edit Interaction Tool
-        ├── Search Interaction Tool
-        ├── Suggest Follow-up Tool
-        ├── Compliance Checker Tool
-        ├── Generate Summary Tool
+        ├── Log Interaction (draft extraction — does not auto-save)
+        ├── Edit Interaction (updates selected record)
+        ├── Search Interaction (filters by normalized HCP + product)
+        ├── Suggest Follow-up
+        ├── Required-field Validation (compliance_check node)
+        ├── Generate Summary
         │
         ▼
-Groq API (llama-3.3-70b-versatile)
+Groq API (openai/gpt-oss-120b)
 ```
 
 ### LangGraph flow
 
 ```
-START → classifier → (route on `action`) → one of six tool nodes → END
+START → classifier → (route on `action`) → one of six tool nodes (or general_chat) → END
 ```
 
-The classifier node asks the LLM which of six labels best matches the rep's
-message (`log_interaction`, `edit_interaction`, `search_interaction`,
-`suggest_followup`, `compliance_check`, `generate_summary`, or `general_chat`
-as a fallback), then `add_conditional_edges` routes to the matching tool node.
-Each tool node runs its own focused LLM call (extraction, parsing, or
-generation) and/or a database operation, then returns a `reply` that's shown
-in the chat panel. State is a single `CRMState` TypedDict threaded through the
-whole graph — see `backend/app/langgraph/state.py`.
+The classifier node asks the LLM which single label matches the rep's message
+(`log_interaction`, `edit_interaction`, `search_interaction`, `suggest_followup`,
+`compliance_check`, `generate_summary`, or `general_chat`). Conditional edges route
+to the matching tool node, and model/JSON errors are caught and returned as clear
+chat messages instead of HTTP 500s. State is a `CRMState` TypedDict threaded through
+the graph — see `backend/app/langgraph/state.py`.
+
+---
+
+## Screenshots
+
+### Draft Extraction, Required-Field Follow-up & Safety Guards
+![Draft flow screenshot](docs/screenshots/draft-flow.png)
+
+> Optional additional screenshots you can add to `docs/screenshots/`:
+> - `docs/screenshots/login.png` — Login / Register screen
+> - `docs/screenshots/search-edit.png` — Search results in chat & editing a selected record
+
+---
+
+## Measured Accuracy
+
+Measured with `backend/eval/evaluate.py --delay 1.5` on `backend/eval/messages.json`
+using `openai/gpt-oss-120b` (run date: `2026-12-22`):
+
+- **Routing accuracy:** **40/40 (100.0%)** on completed calls *(10 of 50 messages — `#41`–`#50` — hit Groq `RateLimitError` during the same run).*
+- **Invalid JSON:** **0/20** extractions.
+- **Field extraction accuracy (strict exact match, `log_interaction` subset):**
+
+| Field | Correct | Total | Accuracy |
+|---|---:|---:|---:|
+| `date` | 20 | 20 | 100.0% |
+| `followup_date` | 4 | 4 | 100.0% |
+| `followup_required` | 11 | 12 | 91.7% |
+| `hcp_name` | 20 | 20 | 100.0% |
+| `hospital` | 9 | 9 | 100.0% |
+| `interaction_type` | 17 | 17 | 100.0% |
+| `materials` | 1 | 3 | 33.3% |
+| `products` | 17 | 20 | 85.0% |
+| `sentiment` | 15 | 15 | 100.0% |
+| `specialty` | 1 | 6 | 16.7% |
+
+**Why the three lower scores happened (all strict-match formatting differences, not hallucinations):**
+- `specialty` (1/6): the model returned practitioner titles (`cardiologist`, `pediatrician`, `dermatologist`, `endocrinologist`, `orthopedic surgeon`) instead of field names (`Cardiology`, `Pediatrics`, etc.).
+- `products` (17/20): included formulation words (`"PediaVit drops"`, `"DermaCalm cream"`, `"AllergyFree nasal spray"`).
+- `materials` (1/3): included the product name (`"DermaCalm cream brochure"`, `"JointFlex injection brochure"`).
+- `followup_required` (11/12): 1 mismatch on a pricing-objection note (`#7`), where the model inferred a follow-up (`True`) instead of `False`.
 
 ---
 
@@ -58,31 +102,36 @@ whole graph — see `backend/app/langgraph/state.py`.
 ```
 pharma-crm/
 ├── docker-compose.yml        # Postgres for local dev
+├── docs/
+│   └── DEPLOY_AND_DEMO.md    # Deployment checklist + 2-minute demo script
 ├── backend/
 │   ├── requirements.txt
 │   ├── .env.example
+│   ├── tests/                # Pytest suite (mocked LLM, in-memory SQLite)
+│   ├── eval/                 # 50 labeled rep messages + real-model evaluator
 │   └── app/
 │       ├── main.py           # FastAPI app, CORS, router registration
 │       ├── config.py         # Settings (env vars)
 │       ├── database.py       # SQLAlchemy engine/session
-│       ├── models/           # HCP, Interaction ORM models
+│       ├── models/           # User, HCP, Interaction ORM models
 │       ├── schemas/          # Pydantic request/response models
-│       ├── api/              # /interaction, /search, /chat routes
-│       ├── services/         # Shared DB logic used by both API + agent
+│       ├── api/              # /auth, /interaction, /search, /chat routes
+│       ├── services/         # Shared DB logic (normalized HCP, owner scoping)
 │       └── langgraph/
 │           ├── state.py      # CRMState TypedDict
 │           ├── llm.py        # Shared ChatGroq client
-│           ├── graph.py      # Supervisor graph: classifier + routing
-│           └── tools/        # The six tools, one file each
+│           ├── utils.py      # IST date helper, ISO validation, JSON parsing
+│           ├── graph.py      # LLM router graph + error handling
+│           └── tools/        # The six tool nodes, one file each
 └── frontend/
     ├── package.json
     ├── vite.config.js
     └── src/
         ├── App.jsx
         ├── pages/Dashboard.jsx
-        ├── components/       # InteractionForm, ChatPanel, ExtractedInfoCard, Header
+        ├── components/       # LoginForm, Header, InteractionForm, ChatPanel, ExtractedInfoCard
         ├── redux/            # store.js + interactionSlice, chatSlice
-        └── services/api.js   # axios client
+        └── services/api.js   # axios client with Bearer token interceptor
 ```
 
 ---
@@ -99,6 +148,8 @@ This starts Postgres on `localhost:5432` with database `pharma_crm`,
 user `crm_user`, password `crm_password` (matching `.env.example`).
 
 ### 2. Backend
+
+Requires **Python 3.10–3.12** (tested locally on Python 3.10.5; `psycopg2-binary>=2.9.10` is specified for Python 3.13 wheel compatibility).
 
 ```bash
 cd backend
@@ -126,6 +177,17 @@ npm run dev
 
 Visit `http://localhost:5173`. Vite proxies `/api` requests to `http://localhost:8000`.
 
+### 4. Tests & Evaluation
+
+```bash
+# Unit tests (mocked LLM, in-memory SQLite — no Postgres or Groq key needed)
+backend\venv\Scripts\python.exe -m pytest backend\tests\test_phase2_fixes.py -v
+
+# Real-model evaluation on 50 rep messages
+cd backend
+venv\Scripts\python.exe eval\evaluate.py --delay 1.5
+```
+
 ---
 
 ## Environment variables (`backend/.env`)
@@ -133,7 +195,7 @@ Visit `http://localhost:5173`. Vite proxies `/api` requests to `http://localhost
 | Variable | Description | Example |
 |---|---|---|
 | `GROQ_API_KEY` | Your Groq API key | `gsk_...` |
-| `GROQ_MODEL` | Groq model to use | `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | Groq model to use | `openai/gpt-oss-120b` |
 | `DATABASE_URL` | Postgres connection string | `postgresql://crm_user:crm_password@localhost:5432/pharma_crm` |
 | `CORS_ORIGINS` | Comma-separated allowed origins | `http://localhost:5173` |
 
@@ -141,42 +203,38 @@ Visit `http://localhost:5173`. Vite proxies `/api` requests to `http://localhost
 
 ## API endpoints
 
-| Method | Path | Purpose |
-|---|---|---|
-| `POST` | `/api/interaction` | Create an interaction from the structured form |
-| `GET` | `/api/interaction/{id}` | Fetch a single interaction |
-| `PUT` | `/api/interaction/{id}` | Update an interaction directly |
-| `GET` | `/api/search` | Query params: `hcp_name`, `product` |
-| `POST` | `/api/chat` | Body: `{ message, active_interaction_id }` — runs the LangGraph agent |
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | No | Create a rep account and return a Bearer token |
+| `POST` | `/api/auth/login` | No | Sign in and return a Bearer token |
+| `POST` | `/api/auth/logout` | Yes | Invalidate the current token |
+| `GET` | `/api/auth/me` | Yes | Return the signed-in rep |
+| `POST` | `/api/interaction` | Yes | Create an interaction owned by the signed-in rep |
+| `GET` | `/api/interaction/{id}` | Yes | Fetch one of the rep's interactions |
+| `PUT` | `/api/interaction/{id}` | Yes | Update or clear fields (including HCP name/specialty/hospital) |
+| `GET` | `/api/search` | Yes | Query params: `hcp_name`, `product` (filtered before limit) |
+| `POST` | `/api/chat` | Yes | Body: `{ message, active_interaction_id, draft_data }` |
 
 ---
 
 ## The six tools
 
-1. **Log Interaction** — extracts structured fields (doctor, date, topics, products,
-   materials, sentiment, follow-up) from free text via an LLM prompt, runs the
-   compliance check, then saves an `HCP` + `Interaction` row.
-2. **Edit Interaction** — parses an instruction like *"change sentiment from neutral
-   to positive"* into a field/value update and applies it to the interaction currently
-   in focus (or the most recent one).
-3. **Search Interaction** — parses a query like *"show all meetings with Dr Sharma"*
-   into filters and returns matching records.
-4. **Suggest Follow-up** — given the interaction in focus, asks the LLM for 2–4
-   concrete next actions for the rep.
-5. **Compliance Checker** — verifies mandatory fields (HCP name, date, products) are
-   present; used standalone and internally by Log Interaction before saving.
-6. **Generate Executive Summary** (bonus) — writes a polished 2–4 sentence summary
-   and stores it on the interaction record.
-
-The classifier decides which of these to invoke based on the rep's chat message, so
-the same chat panel handles all six workflows without the rep needing to pick a mode.
+1. **Log Interaction** — extracts structured fields using today's date/weekday in `Asia/Kolkata`, validates ISO dates, merges with any incomplete `draft_data`, runs required-field validation, and **fills the form without auto-saving**.
+2. **Edit Interaction** — parses an edit instruction into field updates and applies it to the **selected** interaction (asks which one if none is selected).
+3. **Search Interaction** — extracts normalized HCP/product filters, filters before applying the 20-result limit, and returns formatted clickable results in chat.
+4. **Suggest Follow-up** — proposes 2–4 concrete next actions for the selected interaction.
+5. **Required-Field Validation (`compliance_check`)** — checks that mandatory fields (`hcp_name`, `date`, `products`) are present; does not perform regulatory/legal pharma compliance checks.
+6. **Generate Executive Summary** — writes a 2–4 sentence CRM summary and saves it on the selected interaction.
 
 ---
 
-## Notes on scope
+## Limitations
 
-This favors a clean, demonstrable AI-first workflow over production hardening:
-table creation happens via `Base.metadata.create_all` rather than Alembic migrations,
-there's no auth layer, and "focus" state for edit/follow-up/summary is a single
-`active_interaction_id` passed from the frontend rather than full multi-turn memory.
-These are straightforward to add if this moved beyond an assignment/demo.
+- **Required-field validation only:** the `compliance_check` tool checks for missing fields (`hcp_name`, `date`, `products`); it is not a regulatory or MLR compliance engine.
+- **No Alembic migrations:** schema creation uses `Base.metadata.create_all` plus a lightweight startup check for `interaction.owner_id`.
+- **Basic auth:** uses PBKDF2-SHA256 password hashing and a single opaque DB-backed Bearer token per user (logging in on a second device invalidates the first; no refresh tokens, password reset, or SSO).
+- **Scoped conversation state:** multi-turn context is limited to `active_interaction_id` and `draft_data` passed from the client — there is no persistent chat history across page reloads.
+- **LLM reliability & rate limits:** Groq free-tier limits or transient outages return a friendly error message in chat rather than retrying with a fallback model.
+- **Python compatibility:** tested locally on Python `3.10.5`; Python 3.13 wheel compatibility (`psycopg2-binary>=2.9.10`) is configured but not yet tested locally.
+
+See [docs/DEPLOY_AND_DEMO.md](docs/DEPLOY_AND_DEMO.md) for deployment steps and a 2-minute demo script.

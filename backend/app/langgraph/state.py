@@ -9,6 +9,12 @@ class CRMState(TypedDict, total=False):
     # passed in from the frontend so multi-turn conversations know context
     active_interaction_id: Optional[int]
 
+    # id of the logged-in rep, used to isolate records per user
+    owner_id: Optional[int]
+
+    # incomplete draft carried from the previous turn so missing fields can be filled in
+    draft_data: Optional[dict]
+
     # data extracted by the LLM (e.g. from Log Interaction)
     interaction_data: dict
 

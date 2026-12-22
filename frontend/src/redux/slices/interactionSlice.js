@@ -3,8 +3,10 @@ import * as api from '../../services/api'
 
 export const submitInteraction = createAsyncThunk(
   'interaction/submit',
-  async (formData) => {
-    const response = await api.createInteraction(formData)
+  async ({ id, data }) => {
+    const response = id
+      ? await api.updateInteraction(id, data)
+      : await api.createInteraction(data)
     return response.data
   }
 )

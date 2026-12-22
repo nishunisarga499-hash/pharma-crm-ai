@@ -6,7 +6,7 @@ concrete next actions for the pharma rep.
 from sqlalchemy.orm import Session
 from app.langgraph.llm import get_llm
 from app.langgraph.state import CRMState
-from app.services.interaction_service import get_interaction, get_latest_interaction, to_out_dict
+from app.services.interaction_service import get_interaction, to_out_dict
 
 PROMPT = """You are a pharma CRM assistant. Based on this interaction, suggest 2-4
 concrete next actions for the sales representative. Return them as a short
@@ -24,13 +24,21 @@ Notes: {notes}
 
 def run(state: CRMState, db: Session) -> CRMState:
     interaction_id = state.get("active_interaction_id")
-    interaction = get_interaction(db, interaction_id) if interaction_id else None
-    if not interaction:
-        interaction = get_latest_interaction(db)
+    if not interaction_id:
+        state["result"] = {"error": "no_active_interaction"}
+        state["reply"] = (
+            "Which interaction would you like follow-up suggestions for? "
+            "Please select one from search results or open a saved record first."
+        )
+        return state
 
+    interaction = get_interaction(db, interaction_id, owner_id=state.get("owner_id"))
     if not interaction:
-        state["result"] = {"error": "No interaction available."}
-        state["reply"] = "There's no logged interaction yet to base a follow-up on."
+        state["result"] = {"error": "interaction_not_found"}
+        state["reply"] = (
+            f"I couldn't find interaction #{interaction_id}. "
+            "Which interaction would you like follow-up suggestions for?"
+        )
         return state
 
     data = to_out_dict(interaction)

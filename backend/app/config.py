@@ -4,7 +4,7 @@ from functools import lru_cache
 
 class Settings(BaseSettings):
     groq_api_key: str = "your_groq_api_key_here"
-    groq_model: str = "gemma2-9b-it"
+    groq_model: str = "openai/gpt-oss-120b"
     database_url: str = "postgresql://crm_user:crm_password@localhost:5432/pharma_crm"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 

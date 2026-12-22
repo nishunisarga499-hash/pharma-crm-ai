@@ -10,6 +10,7 @@ class Interaction(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     hcp_id = Column(Integer, ForeignKey("hcp.id"), nullable=True)
+    owner_id = Column(Integer, ForeignKey("user.id"), nullable=True, index=True)
 
     date = Column(String, nullable=True)  # ISO date string, e.g. "2026-07-08"
     interaction_type = Column(String, nullable=True)  # e.g. "In-person", "Video call"

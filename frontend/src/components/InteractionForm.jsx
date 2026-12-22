@@ -1,6 +1,7 @@
-import { useState, useEffect} from 'react'
+import { useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { submitInteraction } from '../redux/slices/interactionSlice'
+import { submitInteraction, clearForm } from '../redux/slices/interactionSlice'
+import { clearDraft } from '../redux/slices/chatSlice'
 
 const emptyForm = {
   hcp_name: '',
@@ -17,59 +18,74 @@ const emptyForm = {
   notes: '',
 }
 
+const toFormState = (data) => ({
+  hcp_name: data.hcp_name || '',
+  specialty: data.specialty || '',
+  hospital: data.hospital || '',
+  date: data.date || '',
+  interaction_type: data.interaction_type || 'In-person',
+  topics: Array.isArray(data.topics) ? data.topics.join(', ') : '',
+  products: Array.isArray(data.products) ? data.products.join(', ') : '',
+  sentiment: data.sentiment || 'Neutral',
+  materials: Array.isArray(data.materials) ? data.materials.join(', ') : '',
+  followup_required: Boolean(data.followup_required),
+  followup_date: data.followup_date || '',
+  notes: data.notes || '',
+})
+
 export default function InteractionForm() {
   const dispatch = useDispatch()
   const extractedData = useSelector((s) => s.chat.extractedData)
+  const activeInteraction = useSelector((s) => s.interaction.activeInteraction)
   const status = useSelector((s) => s.interaction.status)
   const [form, setForm] = useState(emptyForm)
+  const [recordId, setRecordId] = useState(null)
+
   useEffect(() => {
-  if (!extractedData) return
+    if (!extractedData) return
+    setForm(toFormState(extractedData))
+    // A new chat draft has no id, so never keep the previous record's id linked
+    setRecordId(extractedData.id || null)
+  }, [extractedData])
 
-  setForm({
-    hcp_name: extractedData.hcp_name || '',
-    specialty: extractedData.specialty || '',
-    hospital: extractedData.hospital || '',
-    date: extractedData.date || '',
-    interaction_type: extractedData.interaction_type || 'In-person',
-
-    topics: Array.isArray(extractedData.topics)
-      ? extractedData.topics.join(', ')
-      : '',
-
-    products: Array.isArray(extractedData.products)
-      ? extractedData.products.join(', ')
-      : '',
-
-    sentiment: extractedData.sentiment || 'Neutral',
-
-    materials: Array.isArray(extractedData.materials)
-      ? extractedData.materials.join(', ')
-      : '',
-
-    followup_required:
-      extractedData.followup_required || false,
-
-    followup_date:
-      extractedData.followup_date || '',
-
-    notes: extractedData.notes || '',
-  })
-}, [extractedData])
+  useEffect(() => {
+    if (!activeInteraction) return
+    setForm(toFormState(activeInteraction))
+    setRecordId(activeInteraction.id || null)
+  }, [activeInteraction])
 
   const update = (field) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
     setForm((f) => ({ ...f, [field]: value }))
   }
 
-  const handleSubmit = (e) => {
+  const handleClear = () => {
+    setForm(emptyForm)
+    setRecordId(null)
+    dispatch(clearForm())
+    dispatch(clearDraft())
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     const payload = {
-      ...form,
+      hcp_name: form.hcp_name.trim(),
+      specialty: form.specialty.trim() || null,
+      hospital: form.hospital.trim() || null,
+      date: form.date.trim() || null,
+      interaction_type: form.interaction_type || null,
       topics: form.topics ? form.topics.split(',').map((t) => t.trim()).filter(Boolean) : [],
       products: form.products ? form.products.split(',').map((t) => t.trim()).filter(Boolean) : [],
       materials: form.materials ? form.materials.split(',').map((t) => t.trim()).filter(Boolean) : [],
+      sentiment: form.sentiment || null,
+      followup_required: form.followup_required,
+      followup_date: form.followup_required ? (form.followup_date.trim() || null) : null,
+      notes: form.notes.trim() || null,
     }
-    dispatch(submitInteraction(payload))
+    const result = await dispatch(submitInteraction({ id: recordId, data: payload }))
+    if (submitInteraction.fulfilled.match(result)) {
+      dispatch(clearDraft())
+    }
   }
 
   return (
@@ -149,9 +165,27 @@ export default function InteractionForm() {
         </div>
       </div>
 
-      <div style={{ marginTop: 16 }}>
+      <div style={{ marginTop: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
         <button type="submit" className="btn-primary" disabled={status === 'loading'}>
-          {status === 'loading' ? 'Saving…' : 'Save Interaction'}
+          {status === 'loading'
+            ? 'Saving…'
+            : recordId
+              ? `Update Interaction #${recordId}`
+              : 'Save Interaction'}
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          disabled={status === 'loading'}
+          style={{
+            padding: '8px 14px',
+            borderRadius: 6,
+            border: '1px solid var(--border, #d1d5db)',
+            background: '#fff',
+            cursor: 'pointer',
+          }}
+        >
+          New / Clear
         </button>
       </div>
     </form>

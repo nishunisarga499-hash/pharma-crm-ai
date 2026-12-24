@@ -380,3 +380,83 @@ def test_hcp_records_isolated_per_owner_and_legacy_safe(db):
     assert legacy_int.hcp.owner_id == 1
     assert legacy_int.hcp.specialty == "Cardiology"
     assert legacy_int.hcp_id != legacy_hcp.id
+
+
+# ---------------------------------------------------------------------------
+# Draft followup_required preservation & explicit false override
+# ---------------------------------------------------------------------------
+def test_draft_update_keeps_followup_required_when_not_mentioned(db):
+    existing_draft = {
+        "hcp_name": "Dr. Sharma",
+        "date": "2026-12-22",
+        "products": [],
+        "topics": [],
+        "materials": [],
+        "followup_required": True,
+        "followup_date": "2026-12-29",
+    }
+    captured = {}
+
+    def fake_invoke(prompt):
+        captured["prompt"] = prompt
+        return SimpleNamespace(
+            content=json.dumps({
+                "hcp_name": None,
+                "specialty": None,
+                "hospital": None,
+                "date": None,
+                "interaction_type": None,
+                "topics": [],
+                "products": ["CardioPlus"],
+                "materials": [],
+                "sentiment": None,
+                "followup_required": None,
+                "followup_date": None,
+                "notes": None,
+            })
+        )
+
+    fake_llm = SimpleNamespace(invoke=fake_invoke)
+    with patch.object(log_interaction, "get_llm", return_value=fake_llm):
+        out_state = log_interaction.run(
+            {"user_input": "CardioPlus", "draft_data": existing_draft}, db
+        )
+
+    assert '"followup_required": null' in captured["prompt"]
+    assert out_state["result"]["status"] == "draft"
+    assert out_state["interaction_data"]["followup_required"] is True
+    assert out_state["interaction_data"]["followup_date"] == "2026-12-29"
+    assert out_state["interaction_data"]["products"] == ["CardioPlus"]
+
+
+def test_draft_update_sets_followup_required_false_when_explicit(db):
+    existing_draft = {
+        "hcp_name": "Dr. Sharma",
+        "date": "2026-12-22",
+        "products": ["CardioPlus"],
+        "topics": [],
+        "materials": [],
+        "followup_required": True,
+        "followup_date": "2026-12-29",
+    }
+    turn2 = {
+        "hcp_name": None,
+        "specialty": None,
+        "hospital": None,
+        "date": None,
+        "interaction_type": None,
+        "topics": [],
+        "products": [],
+        "materials": [],
+        "sentiment": None,
+        "followup_required": False,
+        "followup_date": None,
+        "notes": None,
+    }
+    with patch.object(log_interaction, "get_llm", return_value=_fake_llm(json.dumps(turn2))):
+        out_state = log_interaction.run(
+            {"user_input": "no follow-up needed", "draft_data": existing_draft}, db
+        )
+
+    assert out_state["result"]["status"] == "draft"
+    assert out_state["interaction_data"]["followup_required"] is False

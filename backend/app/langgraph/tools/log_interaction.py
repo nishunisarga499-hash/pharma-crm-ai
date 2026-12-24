@@ -27,7 +27,7 @@ Return ONLY valid JSON (no markdown, no commentary) with exactly these keys:
   "products": array of strings,
   "materials": array of strings,
   "sentiment": one of "Positive", "Neutral", "Negative", or null,
-  "followup_required": boolean,
+  "followup_required": boolean or null (return null if follow-up is not mentioned; return false only if explicitly no follow-up is needed),
   "followup_date": string or null (ISO YYYY-MM-DD format if you can infer one, otherwise null),
   "notes": string or null (anything else worth keeping)
 }}
@@ -46,7 +46,9 @@ DRAFT_KEYS = [
 def _merge_draft(existing: dict | None, new_data: dict) -> dict:
     """Keep previously filled draft values when the follow-up message only supplies missing fields."""
     if not existing:
-        return dict(new_data)
+        result = dict(new_data)
+        result["followup_required"] = bool(result.get("followup_required"))
+        return result
     merged = {}
     for key in DRAFT_KEYS:
         new_val = new_data.get(key)
@@ -54,7 +56,7 @@ def _merge_draft(existing: dict | None, new_data: dict) -> dict:
         if key in {"topics", "products", "materials"}:
             merged[key] = new_val if new_val else (old_val or [])
         elif key == "followup_required":
-            merged[key] = bool(new_val) if new_val is not None else bool(old_val)
+            merged[key] = new_val if isinstance(new_val, bool) else bool(old_val)
         else:
             merged[key] = new_val if new_val not in (None, "") else old_val
     return merged
@@ -66,7 +68,8 @@ def run(state: CRMState, db: Session) -> CRMState:
     draft_block = ""
     if draft:
         draft_block = (
-            "\nExisting incomplete draft (preserve these fields unless the rep corrects them):\n"
+            "\nExisting incomplete draft (preserve these fields unless the rep corrects them; "
+            'if follow-up is not mentioned in this note, return "followup_required": null):\n'
             f"{json.dumps(draft)}\n"
         )
 

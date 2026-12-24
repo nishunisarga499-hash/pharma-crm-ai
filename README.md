@@ -58,42 +58,44 @@ the graph — see `backend/app/langgraph/state.py`.
 
 ## Screenshots
 
-### Draft Extraction, Required-Field Follow-up & Safety Guards
+### Sign In
+![Login screen](docs/screenshots/login.png)
+
+### Draft Extraction & Required-Field Follow-up (no auto-save)
 ![Draft flow screenshot](docs/screenshots/draft-flow.png)
 
-> Optional additional screenshots you can add to `docs/screenshots/`:
-> - `docs/screenshots/login.png` — Login / Register screen
-> - `docs/screenshots/search-edit.png` — Search results in chat & editing a selected record
+### Safety Guard & Search Results in Chat
+![Search and edit screenshot](docs/screenshots/search-edit.png)
 
 ---
 
 ## Measured Accuracy
 
-Measured with `backend/eval/evaluate.py --delay 1.5` on `backend/eval/messages.json`
-using `openai/gpt-oss-120b` (run date: `2026-12-22`):
+Measured with `backend/eval/evaluate.py --delay 1.5` on all 50 messages in
+`backend/eval/messages.json` using `openai/gpt-oss-120b` (run date: `2026-12-24`):
 
-- **Routing accuracy:** **40/40 (100.0%)** on completed calls *(10 of 50 messages — `#41`–`#50` — hit Groq `RateLimitError` during the same run).*
-- **Invalid JSON:** **0/20** extractions.
+- **Routing accuracy:** **50/50 (100.0%)** | Errors: **0**.
+- **Invalid JSON:** **0/20** extractions | Errors: **0**.
 - **Field extraction accuracy (strict exact match, `log_interaction` subset):**
 
 | Field | Correct | Total | Accuracy |
 |---|---:|---:|---:|
 | `date` | 20 | 20 | 100.0% |
 | `followup_date` | 4 | 4 | 100.0% |
-| `followup_required` | 11 | 12 | 91.7% |
-| `hcp_name` | 20 | 20 | 100.0% |
+| `followup_required` | 12 | 12 | 100.0% |
+| `hcp_name` | 19 | 20 | 95.0% |
 | `hospital` | 9 | 9 | 100.0% |
 | `interaction_type` | 17 | 17 | 100.0% |
-| `materials` | 1 | 3 | 33.3% |
-| `products` | 17 | 20 | 85.0% |
+| `materials` | 2 | 3 | 66.7% |
+| `products` | 16 | 20 | 80.0% |
 | `sentiment` | 15 | 15 | 100.0% |
 | `specialty` | 1 | 6 | 16.7% |
 
-**Why the three lower scores happened (all strict-match formatting differences, not hallucinations):**
-- `specialty` (1/6): the model returned practitioner titles (`cardiologist`, `pediatrician`, `dermatologist`, `endocrinologist`, `orthopedic surgeon`) instead of field names (`Cardiology`, `Pediatrics`, etc.).
-- `products` (17/20): included formulation words (`"PediaVit drops"`, `"DermaCalm cream"`, `"AllergyFree nasal spray"`).
-- `materials` (1/3): included the product name (`"DermaCalm cream brochure"`, `"JointFlex injection brochure"`).
-- `followup_required` (11/12): 1 mismatch on a pricing-objection note (`#7`), where the model inferred a follow-up (`True`) instead of `False`.
+**Why the lower scores happened (strict-match formatting differences, not hallucinations):**
+- `specialty` (1/6): returned practitioner titles (`cardiologist`, `pediatrician`, `dermatologist`, `endocrinologist`, `orthopedic surgeon`) instead of field names (`Cardiology`, `Pediatrics`, etc.).
+- `products` (16/20): included formulation words (`"PediaVit drops"`, `"DermaCalm cream"`, `"AllergyFree nasal spray"`, `"JointFlex injection"`).
+- `materials` (2/3): 1 mismatch (`#19`) included the product prefix (`"JointFlex injection brochure"` vs `"Brochure"`).
+- `hcp_name` (19/20): 1 mismatch (`#20`) omitted the `"Dr."` prefix (`"Nandini Bose"` vs `"Dr. Nandini Bose"`).
 
 ---
 

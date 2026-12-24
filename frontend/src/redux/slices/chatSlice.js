@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
-import * as api from '../../services/api'
+import * as api from '../../services/api.js'
 
 export const sendMessage = createAsyncThunk(
   'chat/sendMessage',
@@ -25,9 +25,15 @@ const chatSlice = createSlice({
     addMessage(state, action) {
       state.messages.push(action.payload)
     },
+    setDraftData(state, action) {
+      state.draftData = action.payload
+    },
     clearDraft(state) {
       state.draftData = null
       state.extractedData = null
+    },
+    resetChat() {
+      return initialState
     },
   },
   extraReducers: (builder) => {
@@ -58,5 +64,5 @@ const chatSlice = createSlice({
   },
 })
 
-export const { addMessage, clearDraft } = chatSlice.actions
+export const { addMessage, setDraftData, clearDraft, resetChat } = chatSlice.actions
 export default chatSlice.reducer

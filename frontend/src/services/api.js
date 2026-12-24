@@ -7,6 +7,12 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+let onUnauthorized = null
+
+export const setUnauthorizedHandler = (handler) => {
+  onUnauthorized = handler
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
@@ -14,6 +20,19 @@ api.interceptors.request.use((config) => {
   }
   return config
 })
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status
+    const url = error?.config?.url || ''
+    const isAuthAttempt = url.includes('/auth/login') || url.includes('/auth/register')
+    if (status === 401 && !isAuthAttempt && onUnauthorized) {
+      onUnauthorized()
+    }
+    return Promise.reject(error)
+  }
+)
 
 export const setAuthToken = (token) => {
   if (token) {

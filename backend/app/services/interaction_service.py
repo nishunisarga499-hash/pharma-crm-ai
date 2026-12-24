@@ -26,15 +26,26 @@ def _clean_optional_str(value):
     return value
 
 
-def get_or_create_hcp(db: Session, name: str, specialty: str | None = None, hospital: str | None = None) -> HCP:
+def get_or_create_hcp(
+    db: Session,
+    name: str,
+    specialty: str | None = None,
+    hospital: str | None = None,
+    owner_id: int | None = None,
+) -> HCP:
     display_name = (name or "").strip() or "Unknown HCP"
     target_norm = normalize_hcp_name(display_name)
     specialty = _clean_optional_str(specialty)
     hospital = _clean_optional_str(hospital)
 
-    candidates = db.query(HCP).filter(
-        func.lower(func.replace(HCP.name, ".", " ")).contains(target_norm.split()[-1] if target_norm else "")
-    ).all()
+    query = db.query(HCP)
+    if owner_id is not None:
+        query = query.filter(HCP.owner_id == owner_id)
+    else:
+        query = query.filter(HCP.owner_id.is_(None))
+
+    token = target_norm.split()[-1] if target_norm else ""
+    candidates = query.filter(func.lower(func.replace(HCP.name, ".", " ")).contains(token)).all()
     hcp = next((c for c in candidates if normalize_hcp_name(c.name) == target_norm), None)
 
     if hcp:
@@ -47,7 +58,7 @@ def get_or_create_hcp(db: Session, name: str, specialty: str | None = None, hosp
         db.refresh(hcp)
         return hcp
 
-    hcp = HCP(name=display_name, specialty=specialty, hospital=hospital)
+    hcp = HCP(owner_id=owner_id, name=display_name, specialty=specialty, hospital=hospital)
     db.add(hcp)
     db.commit()
     db.refresh(hcp)
@@ -60,6 +71,7 @@ def create_interaction(db: Session, data: dict, owner_id: int | None = None) -> 
         name=data.get("hcp_name") or "Unknown HCP",
         specialty=data.get("specialty"),
         hospital=data.get("hospital"),
+        owner_id=owner_id,
     )
     interaction = Interaction(
         hcp_id=hcp.id,
@@ -107,17 +119,36 @@ def update_interaction(
         new_name = _clean_optional_str(updates["hcp_name"])
         if new_name:
             current_norm = normalize_hcp_name(interaction.hcp.name) if interaction.hcp else ""
-            if normalize_hcp_name(new_name) != current_norm:
+            if normalize_hcp_name(new_name) != current_norm or (
+                owner_id is not None and (not interaction.hcp or interaction.hcp.owner_id != owner_id)
+            ):
                 hcp = get_or_create_hcp(
                     db,
                     name=new_name,
-                    specialty=updates.get("specialty") if has_specialty else None,
-                    hospital=updates.get("hospital") if has_hospital else None,
+                    specialty=updates.get("specialty") if has_specialty else (
+                        interaction.hcp.specialty if interaction.hcp else None
+                    ),
+                    hospital=updates.get("hospital") if has_hospital else (
+                        interaction.hcp.hospital if interaction.hcp else None
+                    ),
+                    owner_id=owner_id,
                 )
                 interaction.hcp_id = hcp.id
                 interaction.hcp = hcp
 
-    if interaction.hcp:
+    if interaction.hcp and (has_specialty or has_hospital):
+        # Never mutate a legacy/shared HCP owned by None or another user
+        if owner_id is not None and interaction.hcp.owner_id != owner_id:
+            cloned_hcp = get_or_create_hcp(
+                db,
+                name=interaction.hcp.name,
+                specialty=updates["specialty"] if has_specialty else interaction.hcp.specialty,
+                hospital=updates["hospital"] if has_hospital else interaction.hcp.hospital,
+                owner_id=owner_id,
+            )
+            interaction.hcp_id = cloned_hcp.id
+            interaction.hcp = cloned_hcp
+
         if has_specialty:
             interaction.hcp.specialty = _clean_optional_str(updates["specialty"])
         if has_hospital:

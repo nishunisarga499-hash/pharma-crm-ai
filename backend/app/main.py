@@ -29,13 +29,15 @@ Base.metadata.create_all(bind=engine)
 
 
 def _ensure_owner_id_column():
-    """Backfill owner_id column on existing interaction tables created before auth."""
+    """Backfill owner_id columns on existing tables created before per-user ownership."""
     inspector = inspect(engine)
-    if "interaction" in inspector.get_table_names():
-        columns = {c["name"] for c in inspector.get_columns("interaction")}
-        if "owner_id" not in columns:
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE interaction ADD COLUMN owner_id INTEGER"))
+    table_names = set(inspector.get_table_names())
+    for table in ("interaction", "hcp"):
+        if table in table_names:
+            columns = {c["name"] for c in inspector.get_columns(table)}
+            if "owner_id" not in columns:
+                with engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN owner_id INTEGER"))
 
 
 _ensure_owner_id_column()

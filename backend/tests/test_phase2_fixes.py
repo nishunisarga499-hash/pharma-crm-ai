@@ -317,3 +317,66 @@ def test_interactions_isolated_per_owner(db):
     assert [r.id for r in search_interactions(db, owner_id=2)] == [rec_b.id]
     assert get_interaction(db, rec_b.id, owner_id=1) is None
     assert update_interaction(db, rec_b.id, {"notes": "hack"}, owner_id=1) is None
+
+
+# ---------------------------------------------------------------------------
+# Follow-up Fix (Item 1): HCP records scoped to owner + safe for legacy rows
+# ---------------------------------------------------------------------------
+def test_hcp_records_isolated_per_owner_and_legacy_safe(db):
+    rec_a = create_interaction(
+        db,
+        {
+            "hcp_name": "Dr. Sharma",
+            "specialty": "Cardiology",
+            "hospital": "City General",
+            "date": "2026-12-22",
+            "products": ["CardioPlus"],
+        },
+        owner_id=1,
+    )
+    rec_b = create_interaction(
+        db,
+        {
+            "hcp_name": "Dr Sharma",
+            "specialty": "Neurology",
+            "hospital": "Apollo",
+            "date": "2026-12-22",
+            "products": ["NeuroMax"],
+        },
+        owner_id=2,
+    )
+
+    assert rec_a.hcp_id != rec_b.hcp_id
+    assert db.query(HCP).count() == 2
+
+    # Rep B edits their HCP; Rep A's HCP must stay untouched
+    update_interaction(
+        db,
+        rec_b.id,
+        {"specialty": "Orthopedics", "hospital": None},
+        owner_id=2,
+    )
+    db.refresh(rec_a)
+    db.refresh(rec_b)
+    assert rec_a.hcp.specialty == "Cardiology"
+    assert rec_a.hcp.hospital == "City General"
+    assert rec_b.hcp.specialty == "Orthopedics"
+    assert rec_b.hcp.hospital is None
+
+    # Legacy HCP (owner_id=None) linked to an owner's interaction must not be mutated in place
+    legacy_hcp = HCP(owner_id=None, name="Dr. Legacy", specialty="General", hospital="Old Clinic")
+    db.add(legacy_hcp)
+    db.commit()
+    db.refresh(legacy_hcp)
+    legacy_int = Interaction(owner_id=1, hcp_id=legacy_hcp.id, date="2026-12-01", products=["DrugX"])
+    db.add(legacy_int)
+    db.commit()
+    db.refresh(legacy_int)
+
+    update_interaction(db, legacy_int.id, {"specialty": "Cardiology"}, owner_id=1)
+    db.refresh(legacy_hcp)
+    db.refresh(legacy_int)
+    assert legacy_hcp.specialty == "General"
+    assert legacy_int.hcp.owner_id == 1
+    assert legacy_int.hcp.specialty == "Cardiology"
+    assert legacy_int.hcp_id != legacy_hcp.id

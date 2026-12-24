@@ -1,27 +1,44 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useDispatch } from 'react-redux'
 import Header from './components/Header'
 import Dashboard from './pages/Dashboard'
 import LoginForm from './components/LoginForm'
-import { getAuthToken, getMe, logout, setAuthToken } from './services/api'
-import { clearForm } from './redux/slices/interactionSlice'
-import { clearDraft } from './redux/slices/chatSlice'
+import {
+  getAuthToken,
+  getMe,
+  logout,
+  setAuthToken,
+  setUnauthorizedHandler,
+} from './services/api'
+import { resetInteraction } from './redux/slices/interactionSlice'
+import { resetChat } from './redux/slices/chatSlice'
 
 export default function App() {
   const dispatch = useDispatch()
   const [user, setUser] = useState(null)
   const [checking, setChecking] = useState(Boolean(getAuthToken()))
 
+  const resetSession = useCallback(() => {
+    setAuthToken(null)
+    setUser(null)
+    dispatch(resetInteraction())
+    dispatch(resetChat())
+  }, [dispatch])
+
+  useEffect(() => {
+    setUnauthorizedHandler(resetSession)
+    return () => setUnauthorizedHandler(null)
+  }, [resetSession])
+
   useEffect(() => {
     if (!getAuthToken()) return
     getMe()
       .then((res) => setUser(res.data))
       .catch(() => {
-        setAuthToken(null)
-        setUser(null)
+        resetSession()
       })
       .finally(() => setChecking(false))
-  }, [])
+  }, [resetSession])
 
   const handleLogout = async () => {
     try {
@@ -29,10 +46,7 @@ export default function App() {
     } catch {
       // Clear local session even if token was already invalidated
     }
-    setAuthToken(null)
-    setUser(null)
-    dispatch(clearForm())
-    dispatch(clearDraft())
+    resetSession()
   }
 
   if (checking) {

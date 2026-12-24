@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { submitInteraction, clearForm } from '../redux/slices/interactionSlice'
-import { clearDraft } from '../redux/slices/chatSlice'
+import { clearDraft, setDraftData } from '../redux/slices/chatSlice'
 
 const emptyForm = {
   hcp_name: '',
@@ -33,11 +33,27 @@ const toFormState = (data) => ({
   notes: data.notes || '',
 })
 
+const toPayload = (form) => ({
+  hcp_name: form.hcp_name.trim(),
+  specialty: form.specialty.trim() || null,
+  hospital: form.hospital.trim() || null,
+  date: form.date.trim() || null,
+  interaction_type: form.interaction_type || null,
+  topics: form.topics ? form.topics.split(',').map((t) => t.trim()).filter(Boolean) : [],
+  products: form.products ? form.products.split(',').map((t) => t.trim()).filter(Boolean) : [],
+  materials: form.materials ? form.materials.split(',').map((t) => t.trim()).filter(Boolean) : [],
+  sentiment: form.sentiment || null,
+  followup_required: form.followup_required,
+  followup_date: form.followup_required ? (form.followup_date.trim() || null) : null,
+  notes: form.notes.trim() || null,
+})
+
 export default function InteractionForm() {
   const dispatch = useDispatch()
   const extractedData = useSelector((s) => s.chat.extractedData)
   const activeInteraction = useSelector((s) => s.interaction.activeInteraction)
   const status = useSelector((s) => s.interaction.status)
+  const error = useSelector((s) => s.interaction.error)
   const [form, setForm] = useState(emptyForm)
   const [recordId, setRecordId] = useState(null)
 
@@ -56,7 +72,12 @@ export default function InteractionForm() {
 
   const update = (field) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
-    setForm((f) => ({ ...f, [field]: value }))
+    const next = { ...form, [field]: value }
+    setForm(next)
+    // Sync manual edits on an unsaved draft into Redux so the next chat message preserves them
+    if (!recordId) {
+      dispatch(setDraftData(toPayload(next)))
+    }
   }
 
   const handleClear = () => {
@@ -68,20 +89,7 @@ export default function InteractionForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    const payload = {
-      hcp_name: form.hcp_name.trim(),
-      specialty: form.specialty.trim() || null,
-      hospital: form.hospital.trim() || null,
-      date: form.date.trim() || null,
-      interaction_type: form.interaction_type || null,
-      topics: form.topics ? form.topics.split(',').map((t) => t.trim()).filter(Boolean) : [],
-      products: form.products ? form.products.split(',').map((t) => t.trim()).filter(Boolean) : [],
-      materials: form.materials ? form.materials.split(',').map((t) => t.trim()).filter(Boolean) : [],
-      sentiment: form.sentiment || null,
-      followup_required: form.followup_required,
-      followup_date: form.followup_required ? (form.followup_date.trim() || null) : null,
-      notes: form.notes.trim() || null,
-    }
+    const payload = toPayload(form)
     const result = await dispatch(submitInteraction({ id: recordId, data: payload }))
     if (submitInteraction.fulfilled.match(result)) {
       dispatch(clearDraft())
@@ -164,6 +172,23 @@ export default function InteractionForm() {
           <textarea value={form.notes} onChange={update('notes')} placeholder="Anything else worth logging..." />
         </div>
       </div>
+
+      {status === 'failed' && error && (
+        <div
+          role="alert"
+          style={{
+            marginTop: 12,
+            padding: '8px 12px',
+            borderRadius: 6,
+            border: '1px solid #fecaca',
+            background: '#fef2f2',
+            color: '#b91c1c',
+            fontSize: 13,
+          }}
+        >
+          {error}
+        </div>
+      )}
 
       <div style={{ marginTop: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
         <button type="submit" className="btn-primary" disabled={status === 'loading'}>

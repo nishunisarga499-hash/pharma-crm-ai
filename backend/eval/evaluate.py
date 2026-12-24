@@ -62,10 +62,36 @@ def _field_matches(field: str, expected, actual) -> bool:
     return expected == actual
 
 
+def _is_retryable_error(exc: Exception) -> bool:
+    name = type(exc).__name__.lower()
+    msg = str(exc).lower()
+    return (
+        "ratelimit" in name
+        or "429" in msg
+        or "rate limit" in msg
+        or "apiconnection" in name
+        or "timeout" in name
+    )
+
+
+def _invoke_with_retry(fn, label: str, max_retries: int = 4, base_delay: float = 3.0):
+    for attempt in range(max_retries + 1):
+        try:
+            return fn()
+        except Exception as exc:
+            if not _is_retryable_error(exc) or attempt == max_retries:
+                raise
+            wait = base_delay * (2 ** attempt)
+            print(f"  [{label}] {type(exc).__name__} — retrying in {wait:.1f}s ({attempt + 1}/{max_retries})...")
+            time.sleep(wait)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Evaluate routing and extraction accuracy.")
     parser.add_argument("--limit", type=int, default=0, help="Run only first N messages (0 = all).")
     parser.add_argument("--delay", type=float, default=1.0, help="Seconds to wait between LLM calls.")
+    parser.add_argument("--max-retries", type=int, default=4, help="Retries for rate-limited/transient calls.")
+    parser.add_argument("--backoff", type=float, default=3.0, help="Base backoff seconds for retries.")
     args = parser.parse_args()
 
     messages = json.loads(EVAL_FILE.read_text(encoding="utf-8"))
@@ -92,7 +118,12 @@ def main():
 
         # 1. Routing evaluation
         try:
-            predicted_action = _classify(msg)
+            predicted_action = _invoke_with_retry(
+                lambda: _classify(msg),
+                label=f"{item_id:02d} route",
+                max_retries=args.max_retries,
+                base_delay=args.backoff,
+            )
         except Exception as exc:
             routing_errors += 1
             print(f"[{item_id:02d}] ROUTING ERROR: {type(exc).__name__}")
@@ -116,7 +147,12 @@ def main():
                 note=msg,
             )
             try:
-                resp = llm.invoke(prompt)
+                resp = _invoke_with_retry(
+                    lambda: llm.invoke(prompt),
+                    label=f"{item_id:02d} extract",
+                    max_retries=args.max_retries,
+                    base_delay=args.backoff,
+                )
             except Exception as exc:
                 extraction_errors += 1
                 print(f"[{item_id:02d}] EXTRACTION ERROR: {type(exc).__name__}")

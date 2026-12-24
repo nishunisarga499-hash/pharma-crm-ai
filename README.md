@@ -1,5 +1,8 @@
 # Pharma CRM — AI-first Interaction Logging
 
+**Live demo:** https://pharma-crm-ai.vercel.app/  
+*The first request may take a minute while the free server wakes up.*
+
 An AI-first CRM workflow for pharma sales reps: a structured logging form plus a
 conversational assistant, backed by a **LangGraph LLM router** with six specialized
 tools, running on **Groq** (`openai/gpt-oss-120b`), **FastAPI**, **PostgreSQL**,
